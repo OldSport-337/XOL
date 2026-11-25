@@ -46,8 +46,9 @@ const body = req => new Promise((ok, no) => {
 // ---------- customer: place an order (prices and stock are checked here, never trusted from the browser) ----------
 function placeOrder(res, b) {
   const name = str(b.name, 100), email = str(b.email, 120), phone = str(b.phone, 30), addr = str(b.addr, 300);
-  if (!name || !/^\S+@\S+\.\S+$/.test(email) || phone.length < 7 || !addr)
-    return send(res, 400, { error: 'Please fill in every field.' });
+  if (!name || !addr) return send(res, 400, { error: 'Please enter your name and address.' });
+  if (!/^\S+@\S+$/.test(email)) return send(res, 400, { error: 'Please enter a valid email address.' });
+  if (phone.length < 7) return send(res, 400, { error: 'Please enter a valid phone number.' });
   const want = Object.create(null);
   for (const l of Array.isArray(b.lines) ? b.lines : []) want[l.id] = (want[l.id] || 0) + Math.floor(num(l.q));
   const lines = [];

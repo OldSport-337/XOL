@@ -4,7 +4,42 @@
     "salt": "6e861974c1069049fe79b8e07b9e6926",
     "h": "d4f48423503d060208b736b1708b2508c3aa3cc92490d8e928610bf3552e1f7a"
   },
-  "orders": [],
+  "orders": [
+    {
+      "no": "XOL-MWWDR0LX",
+      "ts": 1795626658005,
+      "name": "Test Customer",
+      "email": "test@example.com",
+      "phone": "+1 555 123 4567",
+      "addr": "123 Main St, Springfield",
+      "lines": [
+        {
+          "id": "p1",
+          "n": "Cloud Mug Set",
+          "q": 1,
+          "p": 28
+        }
+      ],
+      "total": 28
+    },
+    {
+      "no": "XOL-MWWDSML1",
+      "ts": 1795626733141,
+      "name": "Test User",
+      "email": "g@f",
+      "phone": "123123123",
+      "addr": "123 Main St",
+      "lines": [
+        {
+          "id": "p1",
+          "n": "Cloud Mug Set",
+          "q": 1,
+          "p": 28
+        }
+      ],
+      "total": 28
+    }
+  ],
   "products": [
     {
       "id": "p1",
@@ -14,8 +49,8 @@
       "e": "☕",
       "r": 4.8,
       "t": "New",
-      "stock": 24,
-      "sold": 0,
+      "stock": 22,
+      "sold": 2,
       "d": "Four stoneware mugs with a soft matte glaze. Dishwasher safe.",
       "ts": 1
     },

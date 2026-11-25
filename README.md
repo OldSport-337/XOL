@@ -1,42 +1,36 @@
 # XOL shop
 
-A small shopping site: storefront, cart, checkout form, and an admin panel.
-No packages to install.
+Mały sklep internetowy: witryna, koszyk, formularz zamówienia i panel administratora.
+Nie trzeba instalować żadnych pakietów.
 
-## Run it
+## Uruchomienie
 
-1. Install Node 18 or newer.
-2. Put `server.js`, `index.html` and `styles.css` in the same folder.
-3. In that folder, run `node server.js`.
-4. Open http://localhost:3000 (set `PORT=8080` to use another port).
+1. Zainstaluj Node 18 lub nowszy.
+2. Umieść pliki `server.js`, `index.html` i `styles.css` w tym samym folderze.
+3. W tym folderze uruchom `node server.js`.
+4. Otwórz http://localhost:3000 (ustaw `PORT=8080`, aby użyć innego portu).
 
-The first run creates `data.json` with eight sample products. That file is the
-database: products, stock, orders and the admin login.
+Przy pierwszym uruchomieniu tworzony jest plik `data.json` z ośmioma przykładowymi produktami. Ten plik jest bazą danych: zawiera produkty, stany magazynowe, zamówienia oraz dane logowania administratora.
 
-## Admin
+## Administrator
 
-Open http://localhost:3000/#admin (also linked in the footer). The first visit
-asks you to create a username and a password of at least 8 characters. After
-that it is a normal login.
+Otwórz http://localhost:3000/#admin (link znajduje się także w stopce). Przy pierwszej wizycie system poprosi o utworzenie nazwy użytkownika i hasła o długości co najmniej 8 znaków. Później logowanie wygląda normalnie.
 
-- Inventory: edit stock counts, add products, delete products. Stock of 0 shows as sold out.
-- Orders: every order placed, newest first, with customer details.
+- Magazyn: edycja stanów, dodawanie i usuwanie produktów. Stan równy 0 oznacza „brak w magazynie”.
+- Zamówienia: wszystkie złożone zamówienia, od najnowszego, wraz z danymi klienta.
 
-## How it works
+## Jak to działa
 
-- `index.html` holds the page markup and JavaScript. `styles.css` holds all the styling.
-- `server.js` serves it and a small JSON API:
-  - `GET /api/products` and `POST /api/orders` are public.
-  - `/api/admin/*` needs the login token returned by `/api/admin/login`.
-- Orders are checked on the server: prices come from the product list, and an
-  order is refused if it asks for more than is in stock.
-- The admin password is stored as a salted scrypt hash. Login is limited to
-  5 failed attempts per minute per address.
+- `index.html` zawiera znaczniki strony i JavaScript, a `styles.css` cały wygląd.
+- `server.js` obsługuje te pliki oraz prosty interfejs JSON:
+  - `GET /api/products` i `POST /api/orders` są publiczne.
+  - `/api/admin/*` wymaga tokenu logowania zwróconego przez `/api/admin/login`.
+- Zamówienia są sprawdzane po stronie serwera: ceny pochodzą z listy produktów, a zamówienie zostaje odrzucone, jeśli żąda większej liczby sztuk, niż jest w magazynie.
+- Hasło administratora jest przechowywane jako hash scrypt z solą. Logowanie jest ograniczone do 5 nieudanych prób na minutę z jednego adresu.
 
-## Before using it for real
+## Przed użyciem w prawdziwym sklepie
 
-- Serve it over HTTPS (for example behind Caddy or nginx).
-- `data.json` is fine for a prototype. For real traffic, move to a database
-  such as SQLite or Postgres.
-- There is no payment step or email sending yet.
-- Back up `data.json`. It holds customer names, emails, phones and addresses.
+- Udostępniaj stronę przez HTTPS (na przykład za Caddy lub nginx).
+- Plik `data.json` wystarczy na prototyp. Przy prawdziwym ruchu przejdź na bazę danych, np. SQLite lub Postgres.
+- Nie ma jeszcze etapu płatności ani wysyłki e-maili.
+- Rób kopie zapasowe `data.json`. Zawiera imiona, nazwiska, adresy e-mail, numery telefonów i adresy klientów.

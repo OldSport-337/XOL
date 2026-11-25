@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>XOL: everyday things, picked well</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <a class="logo" href="#top">XOL</a>
+  <input id="search" type="search" placeholder="Search products" aria-label="Search products">
+  <button type="button" id="cartBtn" aria-label="Open cart">Cart <span id="count" hidden>0</span></button>
+</header>
+
+<div id="store">
+<section class="hero" id="top">
+  <h1>XOL</h1>
+  <div>
+    <p>Everyday things for home, tech, style and the outdoors. Free shipping over $75.</p>
+    <a class="cta" href="#shop">Shop new arrivals</a>
+  </div>
+</section>
+
+<main id="shop">
+  <div class="bar">
+    <div class="chips" id="chips"></div>
+    <select id="sort" aria-label="Sort products">
+      <option value="feat">Featured</option>
+      <option value="low">Price: low to high</option>
+      <option value="high">Price: high to low</option>
+      <option value="rate">Top rated</option>
+    </select>
+  </div>
+  <div id="grid"></div>
+</main>
+
+<footer>XOL is a prototype. Products and prices are placeholders. <a href="#admin">Admin</a></footer>
+</div>
+
+<section id="admin" hidden>
+  <div class="adm">
+    <div class="ahead"><h2>Admin</h2><div><a class="lnk" href="#top">Back to shop</a><button type="button" class="chip" id="logout" hidden>Log out</button></div></div>
+    <p id="adminNote"></p>
+    <form id="login" class="acard" hidden>
+      <h3 id="loginT">Admin login</h3>
+      <p class="sub" id="loginMsg" role="alert"></p>
+      <label>Username<input name="u" autocomplete="username" required></label>
+      <label>Password<input name="p" type="password" autocomplete="current-password" minlength="8" required></label>
+      <button class="cta" type="submit" id="loginBtn">Log in</button>
+    </form>
+    <div id="panel" hidden>
+      <div class="chips"><button type="button" class="chip" data-tab="inv" aria-pressed="true">Inventory</button><button type="button" class="chip" data-tab="ord" aria-pressed="false">Orders</button></div>
+      <div id="tabInv">
+        <form id="addP" class="acard">
+          <h3>Add a product</h3>
+          <input name="n" placeholder="Name" aria-label="Name" required>
+          <input name="c" list="cl" placeholder="Category" aria-label="Category" required><datalist id="cl"></datalist>
+          <input name="e" placeholder="Emoji" aria-label="Emoji" maxlength="4" required>
+          <input name="p" type="number" min="0" step="0.01" placeholder="Price" aria-label="Price" required>
+          <input name="s" type="number" min="0" step="1" placeholder="Stock" aria-label="Stock" required>
+          <input name="d" placeholder="Short description" aria-label="Short description">
+          <button class="cta" type="submit">Add product</button>
+        </form>
+        <div class="tw"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>In stock</th><th>Sold</th><th>Status</th><th></th></tr></thead><tbody id="invBody"></tbody></table></div>
+      </div>
+      <div id="tabOrd" hidden></div>
+    </div>
+  </div>
+</section>
+
+<div id="scrim"></div>
+<aside id="drawer" aria-label="Cart">
+  <div class="dh"><h2>Your cart</h2><button type="button" class="x" data-shut aria-label="Close cart">×</button></div>
+  <ul id="items"></ul>
+  <div id="ship"></div>
+  <div class="track"><div id="fill"></div></div>
+  <div class="sum"><span>Subtotal</span><span id="sub">$0.00</span></div>
+  <button type="button" id="go">Check out</button>
+</aside>
+
+<dialog id="dlg"><button type="button" class="x" data-close aria-label="Close">×</button><div id="dbody"></div></dialog>
+
+<dialog id="co">
+  <button type="button" class="x" data-closeco aria-label="Close">×</button>
+  <form id="coForm">
+    <h2>Delivery details</h2>
+    <p class="sub" id="coSum"></p>
+    <label>Full name<input name="name" type="text" autocomplete="name" required></label>
+    <label>Email<input name="email" type="email" autocomplete="email" required></label>
+    <label>Phone number<input name="phone" type="tel" autocomplete="tel" required pattern="[0-9+\(\)\-\s]{7,20}" title="Use digits, spaces, + ( ) or -"></label>
+    <label>Address<textarea name="addr" rows="3" autocomplete="street-address" placeholder="Street, city, postal code" required></textarea></label>
+    <p id="coErr" role="alert"></p>
+    <button class="cta" type="submit">Place order</button>
+  </form>
+  <div class="done" id="coDone" hidden>
+    <h2>Order placed</h2>
+    <p id="coMsg"></p>
+    <button class="cta" data-closeco>Keep shopping</button>
+  </div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script>
+const COLS=['#ffd23f','#ff9fb2','#9fe3c8','#b9c2ff'];
+const col=x=>COLS[(x.k||0)%4];
+const money=n=>'$'+n.toFixed(2);
+const $=s=>document.querySelector(s);
+const find=id=>prods.find(p=>p.id==id);
+let cat='All',q='',sort='feat',cart={},tt,loadError='';
+
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1800)}
+
+function chips(){$('#chips').innerHTML=['All',...new Set(prods.map(x=>x.c))].map(c=>`<button class="chip" data-cat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('')}
+
+function grid(){
+  let L=prods.filter(x=>(cat==='All'||x.c===cat)&&x.n.toLowerCase().includes(q));
+  if(sort==='low')L.sort((a,b)=>a.p-b.p);
+  if(sort==='high')L.sort((a,b)=>b.p-a.p);
+  if(sort==='rate')L.sort((a,b)=>b.r-a.r);
+  $('#grid').innerHTML=L.length?L.map(x=>`<article><button type="button" class="tile${left(x)<=0?' sold':''}" data-open="${x.id}" style="background:${col(x)}" aria-label="View ${x.n}"><span aria-hidden="true">${x.e}</span>${left(x)<=0?'<i class="tag out">Sold out</i>':x.t?`<i class="tag">${x.t}</i>`:left(x)<=5?`<i class="tag">${left(x)} left</i>`:''}</button><div class="info"><div><h3>${x.n}</h3><p>${x.c}</p>${x.r?`<p>${x.r} out of 5</p>`:''}</div><b>${money(x.p)}</b></div><button type="button" class="add" data-add="${x.id}" ${left(x)<=0?'disabled':''}>${left(x)<=0?'Sold out':'Add to cart'}</button></article>`).join(''):`<p class="empty">${loadError?`Could not load products: ${esc(loadError)}. Check that the shop server is running, then refresh.`:prods.length?'Nothing matches that search. Try a different word or pick All.':loaded?'The shop is empty right now.':'Loading the shop…'}</p>`;
+}
+
+function cartUI(){
+  Object.keys(cart).forEach(id=>{
+    const x=find(id),qty=Number(cart[id])||0,available=x?left(x):0;
+    if(!x||qty<=0||available<=0)delete cart[id];
+    else if(qty>available)cart[id]=available;
+  });
+  let n=0,sub=0;
+  const rows=Object.keys(cart).map(id=>{
+    const x=find(id),k=Number(cart[id])||0;
+    n+=k;sub+=k*Number(x.p||0);
+    return `<li class="row"><span class="mini" style="background:${col(x)}">${x.e}</span><div><b>${x.n}</b><small>${money(Number(x.p)||0)}</small></div><div class="qty"><button type="button" data-dec="${id}" aria-label="Remove one ${x.n}">−</button><span>${k}</span><button type="button" data-inc="${id}" aria-label="Add one ${x.n}">+</button></div></li>`
+  }).join('');
+  $('#items').innerHTML=rows||'<p class="empty">Your cart is empty. Add something from the shop.</p>';
+  $('#count').textContent=n;$('#count').hidden=!n;
+  $('#sub').textContent=money(sub);
+  const left=75-sub;
+  $('#ship').textContent=left>0?`Add ${money(left)} for free shipping`:'You’ve got free shipping';
+  $('#fill').style.width=Math.min(100,sub/75*100)+'%';
+  $('#go').disabled=!n;
+}
+
+function add(id){
+  const x=find(id);
+  if(!x){toast('Product is not available. Refresh the shop and try again.');loadProducts();return}
+  const quantity=Number(cart[id])||0,available=left(x);
+  if(available<=quantity)return toast(available?'That’s all we have in stock':'This product is sold out');
+  cart[id]=quantity+1;
+  cartUI();
+  // Open the cart so the customer gets immediate visual confirmation.
+  drawer(true);
+  toast(x.n+' added to cart');
+}
+function drawer(o){
+  $('#drawer').classList.toggle('open',o);
+  $('#scrim').classList.toggle('open',o);
+  $('#cartBtn').setAttribute('aria-expanded',String(o));
+}
+
+function openP(id){
+  const x=find(id);
+  $('#dbody').innerHTML=`<div class="big" style="background:${col(x)}" aria-hidden="true">${x.e}</div><div class="dtxt"><h2>${x.n}</h2><p>${x.d}</p><p>${x.c}</p>${x.r?`<p>${x.r} out of 5</p>`:''}<div class="buy"><b>${money(x.p)}</b><button class="cta" data-addclose="${x.id}" ${left(x)<=0?'disabled':''}>${left(x)<=0?'Sold out':'Add to cart'}</button></div></div>`;
+  $('#dlg').showModal();
+}
+
+document.addEventListener('click',e=>{
+  // The cart backdrop is visual only: the catalog remains interactive behind it.
+  // Clicking elsewhere closes the drawer, but Add to cart keeps it open.
+  const clickedInDrawer=!!e.target.closest('#drawer');
+  const clickedCartButton=!!e.target.closest('#cartBtn');
+  const clickedAddButton=!!e.target.closest('.add');
+  if($('#drawer').classList.contains('open') && !clickedInDrawer && !clickedCartButton && !clickedAddButton){
+    drawer(false);
+  }
+
+  const b=e.target.closest('button');
+  if(!b)return;
+  const d=b.dataset;
+  if(b.hasAttribute('data-add'))add(d.add);
+  else if(b.hasAttribute('data-open'))openP(d.open);
+  else if(b.hasAttribute('data-addclose')){$('#dlg').close();add(d.addclose)}
+  else if(d.close!==undefined)$('#dlg').close();
+  else if(d.cat){cat=d.cat;chips();grid()}
+  else if(d.inc){const x=find(d.inc);if(x&&cart[d.inc]<left(x))cart[d.inc]++;else toast('That’s all we have in stock');cartUI()}
+  else if(d.dec){if(--cart[d.dec]<=0)delete cart[d.dec];cartUI()}
+  else if(d.shut!==undefined)drawer(false);
+  else if(b.id==='cartBtn')drawer(!$('#drawer').classList.contains('open'));
+  else if(d.closeco!==undefined)$('#co').close();
+  else if(d.tab){$('#tabInv').hidden=d.tab!=='inv';$('#tabOrd').hidden=d.tab!=='ord';document.querySelectorAll('[data-tab]').forEach(t=>t.setAttribute('aria-pressed',t===b))}
+  else if(d.del){if(b.dataset.arm===d.del)api('/admin/products/'+d.del,{method:'DELETE'}).then(loadProducts);else{b.dataset.arm=d.del;b.textContent='Tap again to delete';setTimeout(()=>{b.dataset.arm='';b.textContent='Delete'},3000)}}
+  else if(b.id==='logout'){authed=false;token=null;adminInit()}
+  else if(b.id==='go')checkout();
+});
+// Outside clicks are handled by the document click handler above.
+$('#scrim').onclick=null;
+$('#dlg').addEventListener('click',e=>{if(e.target===$('#dlg'))$('#dlg').close()});
+$('#search').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();grid()});
+$('#sort').addEventListener('change',e=>{sort=e.target.value;grid()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer(false)});
+
+function checkout(){cartUI();
+  let n=0,sub=0;
+  Object.keys(cart).forEach(id=>{n+=cart[id];sub+=cart[id]*find(id).p});
+  if(!n)return;
+  drawer(false);
+  $('#coSum').textContent=`${n} ${n===1?'item':'items'}, ${money(sub)}`;
+  $('#coForm').hidden=false;$('#coDone').hidden=true;
+  $('#co').showModal();
+}
+$('#coForm').addEventListener('submit',async e=>{
+  e.preventDefault();if(!await saveOrder(new FormData(e.target)))return;
+  const f=new FormData(e.target),first=f.get('name').trim().split(/\s+/)[0];
+  $('#coMsg').textContent=`Thanks, ${first}. We’ll send your receipt to ${f.get('email').trim()} and deliver to the address you entered. Your order number is ${lastNo}.`;
+  cart={};cartUI();e.target.reset();
+  $('#coForm').hidden=true;$('#coDone').hidden=false;
+});
+$('#co').addEventListener('click',e=>{if(e.target===$('#co'))$('#co').close()});
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let prods=[],orders=[],authed=false,loaded=false,lastNo='',token=null,hasAdmin=true;
+const left=x=>Math.max(0,Number(x&&x.stock)||0);
+
+async function api(path,opt={}){
+  let r;
+  try{
+    r=await fetch('/api'+path,{
+      method:opt.method||'GET',
+      headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+      body:opt.body?JSON.stringify(opt.body):undefined,
+      cache:'no-store',
+      credentials:'same-origin'
+    });
+  }catch(e){
+    throw new Error('Cannot reach the shop server. Start it with “node server.js” and reload the page.');
+  }
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(new Error(j.error||`Server error (${r.status}).`),{status:r.status});
+  return j;
+}
+
+async function loadProducts(){
+  try{
+    const list=await api('/products');
+    if(!Array.isArray(list))throw new Error('The server returned an invalid product list.');
+    prods=list.sort((a,b)=>a.ts-b.ts).map((x,i)=>({id:String(x.id),n:esc(x.n),c:esc(x.c),e:esc(x.e),d:esc(x.d),t:esc(x.t),r:Number(x.r)||0,p:Number(x.p)||0,stock:Math.max(0,Number(x.stock)||0),sold:Number(x.sold)||0,k:i}));
+    loadError='';
+  }catch(x){
+    loadError=x.message||'Could not load products.';
+  }
+  loaded=true;chips();grid();cartUI();renderAdmin();
+}
+
+async function loadOrders(){
+  try{orders=(await api('/admin/orders')).sort((a,b)=>b.ts-a.ts)}
+  catch(x){if(x.status===401){authed=false;token=null;adminInit();return}}
+  renderAdmin();
+}
+
+async function saveOrder(f){
+  const err=$('#coErr'),btn=$('#coForm button[type=submit]');
+  err.textContent='';cartUI();
+  const lines=Object.keys(cart).map(id=>({id,q:cart[id]}));
+  if(!lines.length){err.textContent='Your cart is empty.';return false}
+  btn.disabled=true;
+  try{
+    const r=await api('/orders',{method:'POST',body:{name:f.get('name'),email:f.get('email'),phone:f.get('phone'),addr:f.get('addr'),lines}});
+    lastNo=r.no;await loadProducts();return true;
+  }catch(x){err.textContent=x.message;await loadProducts();return false}
+  finally{btn.disabled=false}
+}
+
+function renderAdmin(){
+  if(!authed)return;
+  $('#cl').innerHTML=[...new Set(prods.map(x=>x.c))].map(c=>`<option value="${c}">`).join('');
+  $('#invBody').innerHTML=prods.length?prods.map(x=>`<tr><td>${x.e} ${x.n}</td><td>${x.c}</td><td>${money(x.p)}</td><td><input type="number" min="0" step="1" value="${x.stock}" data-stock="${x.id}" aria-label="Stock for ${x.n}"></td><td>${x.sold}</td><td>${x.stock>0?'In stock':'<b class="so">Sold out</b>'}</td><td><button type="button" class="chip" data-del="${x.id}">Delete</button></td></tr>`).join(''):'<tr><td colspan="7">No products yet. Add one above.</td></tr>';
+  $('#tabOrd').innerHTML=orders.length?orders.map(o=>`<article class="ord"><div class="oh"><b>${esc(o.no)}</b><span>${esc(new Date(o.ts).toLocaleString())}</span><b>${money(Number(o.total)||0)}</b></div><p>${esc(o.name)}, ${esc(o.email)}, ${esc(o.phone)}</p><p>${esc(o.addr)}</p><ul>${(o.lines||[]).map(l=>`<li>${Number(l.q)||0} × ${esc(l.n)}</li>`).join('')}</ul></article>`).join(''):'<p class="empty">No orders yet.</p>';
+}
+
+function showPanel(){
+  $('#login').hidden=true;$('#panel').hidden=false;$('#logout').hidden=false;
+  loadOrders();renderAdmin();
+}
+
+async function adminInit(){
+  const n=$('#adminNote'),lg=$('#login');
+  n.textContent='';$('#panel').hidden=true;$('#logout').hidden=true;lg.hidden=true;
+  if(authed)return showPanel();
+  try{hasAdmin=(await api('/admin/status')).setup}catch(x){n.textContent='Couldn’t reach the server.';return}
+  $('#loginT').textContent=hasAdmin?'Admin login':'Create your admin login';
+  $('#loginBtn').textContent=hasAdmin?'Log in':'Create login';
+  $('#loginMsg').textContent=hasAdmin?'':'First visit: choose a username and a password of at least 8 characters.';
+  lg.hidden=false;
+}
+
+$('#login').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const f=new FormData(e.target),m=$('#loginMsg');
+  m.textContent='';
+  try{
+    const r=await api(hasAdmin?'/admin/login':'/admin/setup',{method:'POST',body:{u:f.get('u'),p:f.get('p')}});
+    token=r.token;authed=true;e.target.reset();showPanel();
+  }catch(x){m.textContent=x.message}
+});
+
+$('#addP').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const f=new FormData(e.target);
+  try{
+    await api('/admin/products',{method:'POST',body:{n:f.get('n'),c:f.get('c'),e:f.get('e'),p:f.get('p'),stock:f.get('s'),d:f.get('d')}});
+    e.target.reset();toast('Product added');loadProducts();
+  }catch(x){toast(x.message)}
+});
+
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset&&t.dataset.stock)api('/admin/products/'+t.dataset.stock,{method:'PATCH',body:{stock:t.value}}).then(loadProducts).catch(x=>toast(x.message));
+});
+
+function route(){
+  const a=location.hash==='#admin';
+  $('#store').hidden=a;$('#admin').hidden=!a;
+  if(a)adminInit();
+  else if(location.hash.length>1){const t=document.getElementById(location.hash.slice(1));if(t)t.scrollIntoView()}
+}
+addEventListener('hashchange',route);
+
+chips();grid();cartUI();route();loadProducts();
+setInterval(loadProducts,30000);
+setInterval(()=>{if(authed)loadOrders()},20000);
+</script>
+</body>
+</html>

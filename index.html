@@ -139,8 +139,8 @@ function cartUI(){
   $('#items').innerHTML=rows||'<p class="empty">Your cart is empty. Add something from the shop.</p>';
   $('#count').textContent=n;$('#count').hidden=!n;
   $('#sub').textContent=money(sub);
-  const left=75-sub;
-  $('#ship').textContent=left>0?`Add ${money(left)} for free shipping`:'You’ve got free shipping';
+  const shippingLeft=75-sub;
+  $('#ship').textContent=shippingLeft>0?`Add ${money(shippingLeft)} for free shipping`:'You’ve got free shipping';
   $('#fill').style.width=Math.min(100,sub/75*100)+'%';
   $('#go').disabled=!n;
 }

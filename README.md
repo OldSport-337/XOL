@@ -1,6 +1,9 @@
 # XOL shop
 
-Mały sklep internetowy: witryna, koszyk, formularz zamówienia i panel administratora.
+XOL to kompaktowy prototyp sklepu internetowego zaprojektowany z myślą o prostej sprzedaży wyselekcjonowanych produktów codziennego użytku. Klienci mogą wygodnie przeszukiwać katalog, filtrować go po kategoriach, sortować według ceny lub oceny, sprawdzać szczegóły produktu w oknie modalnym oraz kompletować zamówienie w wysuwanym koszyku
+. Po złożeniu zamówienia system nadaje unikalny numer, aktualizuje liczbę dostępnych sztuk i zapisuje dane w lokalnym pliku JSON
+. Część administracyjna zapewnia logowanie, podgląd magazynu, szybką edycję stanów oraz obsługę statusów zamówień wraz z dziennikiem zmian
+.
 Nie trzeba instalować żadnych pakietów.
 
 ## Uruchomienie
@@ -14,10 +17,10 @@ Przy pierwszym uruchomieniu tworzony jest plik `data.json` z ośmioma przykłado
 
 ## Administrator
 
-Otwórz http://localhost:3000/#admin (link znajduje się także w stopce). Przy pierwszej wizycie system poprosi o utworzenie nazwy użytkownika i hasła o długości co najmniej 8 znaków. Później logowanie wygląda normalnie.
+Otwórz http://localhost:3000/#admin (link znajduje się także w stopce). Przy pierwszej wizycie w oknie administratora, system poprosi o utworzenie nazwy użytkownika i hasła o długości co najmniej 8 znaków. Później logowanie wygląda normalnie.
 
 - Magazyn: edycja stanów, dodawanie i usuwanie produktów. Stan równy 0 oznacza „brak w magazynie”.
-- Zamówienia: wszystkie złożone zamówienia, od najnowszego, wraz z danymi klienta.
+- Zamówienia: wszystkie złożone zamówienia, od najnowszego, wraz z danymi klienta. Równiaż możliwość zmiany stanu zamówienia.
 
 ## Jak to działa
 
@@ -27,10 +30,3 @@ Otwórz http://localhost:3000/#admin (link znajduje się także w stopce). Przy 
   - `/api/admin/*` wymaga tokenu logowania zwróconego przez `/api/admin/login`.
 - Zamówienia są sprawdzane po stronie serwera: ceny pochodzą z listy produktów, a zamówienie zostaje odrzucone, jeśli żąda większej liczby sztuk, niż jest w magazynie.
 - Hasło administratora jest przechowywane jako hash scrypt z solą. Logowanie jest ograniczone do 5 nieudanych prób na minutę z jednego adresu.
-
-## Przed użyciem w prawdziwym sklepie
-
-- Udostępniaj stronę przez HTTPS (na przykład za Caddy lub nginx).
-- Plik `data.json` wystarczy na prototyp. Przy prawdziwym ruchu przejdź na bazę danych, np. SQLite lub Postgres.
-- Nie ma jeszcze etapu płatności ani wysyłki e-maili.
-- Rób kopie zapasowe `data.json`. Zawiera imiona, nazwiska, adresy e-mail, numery telefonów i adresy klientów.

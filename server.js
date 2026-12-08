@@ -1,6 +1,8 @@
 // XOL shop server. No dependencies. Run: node server.js  (Node 18 or newer)
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PORT = process.env.PORT || 3000;
+const FREE_SHIPPING_MIN = 75;  // subtotal (in dollars) from which shipping is free
+const SHIPPING_FEE = 10;       // flat shipping fee below that
 const FILE = path.join(__dirname, 'data.json');
 
 // ---------- storage: one JSON file (swap for a real database when you grow) ----------
@@ -22,9 +24,20 @@ const db = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : see
 const save = () => fs.writeFileSync(FILE, JSON.stringify(db, null, 2));
 if (!fs.existsSync(FILE)) save();
 
+// ---------- order statuses (older orders without a status start as "new") ----------
+const STATUSES = ['new', 'paid', 'processing', 'shipped', 'delivered', 'cancelled'];
+let migrated = false;
+for (const o of db.orders) if (!o.status) {
+  o.status = 'new';
+  o.history = [{ ts: o.ts, from: null, to: 'new', by: 'system', note: 'Order placed' }];
+  migrated = true;
+}
+if (migrated) save();
+
 // ---------- helpers ----------
 const str = (v, n) => String(v ?? '').trim().slice(0, n);
 const num = v => Math.max(0, Number(v) || 0);
+const cents = v => Math.round(v * 100) / 100;
 const hash = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
 const sessions = new Map();
 const authed = req => {
@@ -61,9 +74,54 @@ function placeOrder(res, b) {
   if (!lines.length) return send(res, 400, { error: 'Your cart is empty.' });
   for (const l of lines) { const x = db.products.find(p => p.id === l.id); x.stock -= l.q; x.sold += l.q; }
   const ts = Date.now(), no = 'XOL-' + ts.toString(36).toUpperCase();
-  db.orders.push({ no, ts, name, email, phone, addr, lines, total: lines.reduce((t, l) => t + l.q * l.p, 0) });
+  const subtotal = cents(lines.reduce((t, l) => t + l.q * l.p, 0));
+  const shipping = subtotal < FREE_SHIPPING_MIN ? SHIPPING_FEE : 0;
+  const total = cents(subtotal + shipping);
+  db.orders.push({ no, ts, name, email, phone, addr, lines, subtotal, shipping, total,
+    status: 'new', history: [{ ts, from: null, to: 'new', by: 'system', note: 'Order placed' }] });
   save();
-  send(res, 201, { no });
+  send(res, 201, { no, subtotal, shipping, total });
+}
+
+// ---------- customer: look up one order by its ID (only non-personal details are returned) ----------
+const lookups = {};
+function trackOrder(req, res, id) {
+  const ip = req.socket.remoteAddress;
+  const recentLookups = (lookups[ip] || []).filter(t => Date.now() - t < 60000);
+  if (recentLookups.length >= 15) return send(res, 429, { error: 'Too many lookups. Wait a minute and try again.' });
+  lookups[ip] = [...recentLookups, Date.now()];
+  const o = db.orders.find(x => x.no === str(id, 40).toUpperCase());
+  if (!o) return send(res, 404, { error: 'We couldn’t find an order with that ID. Check it and try again.' });
+  send(res, 200, {
+    no: o.no, ts: o.ts, status: o.status, total: o.total,
+    subtotal: o.subtotal ?? o.total, shipping: o.shipping ?? 0,  // older orders had no shipping fee
+    lines: o.lines.map(l => ({ n: l.n, q: l.q, p: l.p })),
+    history: (o.history || []).map(h => ({ ts: h.ts, to: h.to })),
+  });
+}
+
+// ---------- admin: change an order's status and keep a history of every change ----------
+function setStatus(res, no, b) {
+  const o = db.orders.find(x => x.no === no);
+  if (!o) return send(res, 404, { error: 'No such order.' });
+  const to = str(b.status, 20), note = str(b.note, 200);
+  if (!STATUSES.includes(to)) return send(res, 400, { error: 'Unknown status.' });
+  if (to === o.status) return send(res, 400, { error: 'The order already has this status. Pick a different one.' });
+  const items = o.lines.map(l => ({ l, x: db.products.find(p => p.id === l.id) }));
+  if (to === 'cancelled') {
+    // cancelling returns the items to stock
+    for (const { l, x } of items) if (x) { x.stock += l.q; x.sold = Math.max(0, x.sold - l.q); }
+  } else if (o.status === 'cancelled') {
+    // reopening a cancelled order takes the items out of stock again, if there are enough
+    for (const { l, x } of items)
+      if (!x || x.stock < l.q) return send(res, 409, { error: `Can’t reopen: not enough ${l.n} in stock.` });
+    for (const { l, x } of items) { x.stock -= l.q; x.sold += l.q; }
+  }
+  o.history = Array.isArray(o.history) ? o.history : [];
+  o.history.push({ ts: Date.now(), from: o.status, to, by: db.admin ? db.admin.u : 'admin', note });
+  o.status = to;
+  save();
+  send(res, 200, o);
 }
 
 // ---------- admin: first call creates the login, later calls log in ----------
@@ -104,6 +162,8 @@ http.createServer(async (req, res) => {
     }
     if (m === 'GET' && p === '/api/products') return send(res, 200, db.products);
     if (m === 'POST' && p === '/api/orders') return placeOrder(res, await body(req));
+    if (m === 'GET' && p === '/api/orders/track')
+      return trackOrder(req, res, new URL(req.url, 'http://localhost').searchParams.get('no'));
     if (m === 'GET' && p === '/api/admin/status') return send(res, 200, { setup: !!db.admin });
     if (m === 'POST' && (p === '/api/admin/setup' || p === '/api/admin/login'))
       return adminAuth(req, res, p.endsWith('setup'), await body(req));
@@ -119,6 +179,8 @@ http.createServer(async (req, res) => {
         db.products.push(prod); save();
         return send(res, 201, prod);
       }
+      const om = p.match(/^\/api\/admin\/orders\/([\w.~:@+-]+)$/);
+      if (m === 'PATCH' && om) return setStatus(res, om[1], await body(req));
       const mm = p.match(/^\/api\/admin\/products\/([\w.~:@+-]+)$/);
       if (mm) {
         const x = db.products.find(q => q.id === mm[1]);

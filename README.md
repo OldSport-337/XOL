@@ -9,9 +9,7 @@ Nie trzeba instalować żadnych pakietów.
 ## Uruchomienie
 
 1. Zainstaluj Node 18 lub nowszy.
-2. Umieść pliki `server.js`, `index.html` i `styles.css` w tym samym folderze.
-3. W tym folderze uruchom `node server.js`.
-4. Otwórz http://localhost:3000 (ustaw `PORT=8080`, aby użyć innego portu).
+2. W folderze z plikami uruchom XOL.bat.
 
 Przy pierwszym uruchomieniu tworzony jest plik `data.json` z ośmioma przykładowymi produktami. Ten plik jest bazą danych: zawiera produkty, stany magazynowe, zamówienia oraz dane logowania administratora.
 

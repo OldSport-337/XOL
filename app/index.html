@@ -34,7 +34,7 @@
         aria-label="Search products"
       />
       <button type="button" class="hlink" id="trackBtn" aria-haspopup="dialog">
-        Track<span class="long"> order</span>
+          <span class="long">My </span>orders</button>
       </button>
       <a class="hlink" id="adminLink" href="#admin">Admin</a>
       <button
@@ -315,10 +315,8 @@
       </button>
       <form id="trkForm">
         <h2>Track your order</h2>
-        <p class="sub">
-          Enter the order number from your confirmation, for example
-          XOL-MXEUW7C4.
-        </p>
+      <div id="myOrders"></div>
+        <p class="sub">Or enter an order number from your confirmation, for example XOL-MXEUW7C4.</p>
         <label
           >Order ID<input
             name="no"
@@ -494,7 +492,7 @@
       const trk=$('#trk'),STEPS=['new','paid','processing','shipped','delivered'];
       const STATUS_TEXT={new:'We’ve received your order.',paid:'Payment confirmed.',processing:'We’re preparing your order.',shipped:'Your order is on its way.',delivered:'Delivered. Enjoy!',cancelled:'This order was cancelled.'};
       function trkReset(){
-        $('#trkForm').reset();$('#trkErr').textContent='';
+        $('#trkForm').reset();$('#trkErr').textContent='';renderMy();
         $('#trkForm').hidden=false;$('#trkRes').hidden=true;
       }
       function showTrack(o){
@@ -511,10 +509,32 @@
         $('#trkForm').hidden=true;$('#trkRes').hidden=false;
       }
       $('#trackBtn').addEventListener('click',()=>{trkReset();trk.showModal();$('#trkForm input').focus()});
-      trk.addEventListener('click',e=>{
-        if(e.target===trk||e.target.closest('[data-closetrk]'))trk.close();
-        else if(e.target.closest('[data-trkagain]')){trkReset();$('#trkForm input').focus()}
-      });
+trk.addEventListener('click',async e=>{
+  const my=e.target.closest('[data-myorder]');
+  if(e.target===trk||e.target.closest('[data-closetrk]'))trk.close();
+  else if(e.target.closest('[data-trkagain]')){trkReset();$('#trkForm input').focus()}
+  else if(my){
+    try{showTrack(await api('/orders/track?no='+encodeURIComponent(my.dataset.myorder)))}
+    catch(x){$('#trkErr').textContent=x.message}
+  }
+});
+
+// ---------- my orders (saved in this browser) ----------
+const MY_KEY='xol-orders';
+function myOrders(){try{return JSON.parse(localStorage.getItem(MY_KEY))||[]}catch(e){return[]}}
+function rememberOrder(no,total){
+  try{
+    const l=myOrders().filter(o=>o.no!==no);
+    l.unshift({no,total,ts:Date.now()});
+    localStorage.setItem(MY_KEY,JSON.stringify(l.slice(0,20)));
+  }catch(e){}
+}
+function renderMy(){
+  const l=myOrders();
+  $('#myOrders').innerHTML=l.length
+    ?`<b>Twoje zamówienia</b><ul class="myo">${l.map(o=>`<li><button type="button" data-myorder="${esc(o.no)}"><span>${esc(o.no)}<small>${esc(new Date(o.ts).toLocaleString())}</small></span><b>${money(Number(o.total)||0)}</b></button></li>`).join('')}</ul>`
+    :'';
+}
       $('#trkForm').addEventListener('submit',async e=>{
         e.preventDefault();
         const err=$('#trkErr'),btn=e.target.querySelector('button[type=submit]');
@@ -627,7 +647,7 @@
         btn.disabled=true;
         try{
           const r=await api('/orders',{method:'POST',body:{name:f.get('name'),email:f.get('email'),phone:f.get('phone'),addr:f.get('addr'),lines}});
-          lastNo=r.no;lastShip=Number(r.shipping)||0;lastTotal=Number(r.total)||0;await loadProducts();return true;
+          lastNo=r.no;lastShip=Number(r.shipping)||0;lastTotal=Number(r.total)||0;rememberOrder(r.no,lastTotal);await loadProducts();return true;
         }catch(x){err.textContent=x.message;await loadProducts();return false}
         finally{btn.disabled=false}
       }

@@ -9,6 +9,7 @@ const SHIPPING_FEE = 10;
 
 const FILE = path.join(__dirname, 'data.json');
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
+const UTILS_DIR = path.join(__dirname, 'utils');
 
 if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, {
@@ -19,28 +20,7 @@ if (!fs.existsSync(UPLOAD_DIR)) {
 const seed = () => ({
   admin: null,
   orders: [],
-  products: [
-    ['Cloud Mug Set', 'Home', 28, '☕', 4.8, 'New', 24, 'Four stoneware mugs with a soft matte glaze. Dishwasher safe.'],
-    ['Halo Desk Lamp', 'Home', 64, '💡', 4.6, '', 12, 'Dimmable LED lamp with a warm-to-cool dial and a weighted base.'],
-    ['Pulse Earbuds', 'Tech', 89, '🎧', 4.5, 'Popular', 30, 'Wireless earbuds with noise cancelling and 28 hours of battery with the case.'],
-    ['Orbit Watch', 'Tech', 149, '⌚', 4.4, '', 0, 'Tracks sleep, steps and workouts. Seven-day battery life.'],
-    ['Drift Tote', 'Style', 52, '👜', 4.7, 'New', 18, 'Water-resistant canvas tote with an inside zip pocket.'],
-    ['Field Sneakers', 'Style', 98, '👟', 4.9, '', 15, 'Lightweight everyday sneakers with a recycled mesh upper.'],
-    ['Trail Bottle', 'Outdoors', 32, '🧴', 4.6, '', 40, 'Insulated steel bottle. Keeps drinks cold for 24 hours or hot for 12.'],
-    ['Summit Pack', 'Outdoors', 120, '🎒', 4.8, 'Popular', 3, 'A 28-litre daypack with a padded laptop sleeve and a rain cover.'],
-  ].map(([n, c, p, e, r, t, stock, d], i) => ({
-    id: 'p' + (i + 1),
-    n,
-    c,
-    p,
-    e,
-    r,
-    t,
-    stock,
-    sold: 0,
-    d,
-    ts: i + 1
-  }))
+  products: []
 });
 
 const db = fs.existsSync(FILE) ?
@@ -50,6 +30,45 @@ const db = fs.existsSync(FILE) ?
 const save = () => fs.writeFileSync(FILE, JSON.stringify(db, null, 2));
 
 if (!fs.existsSync(FILE)) save();
+
+// ---------- catalog.js -> sklep ----------
+// Każdy produkt z catalog.js trafia do sklepu raz. Jeśli go usuniesz w adminie, nie wróci.
+const CATALOG = require('./catalog');
+db.seeded = Array.isArray(db.seeded) ? db.seeded : [];
+let catChanged = false;
+
+CATALOG.forEach((c, i) => {
+  const photo = c.photo ? path.basename(c.photo) : '';
+  const image = photo && fs.existsSync(path.join(UTILS_DIR, photo)) ? '/utils/' + photo : '';
+  const existing = db.products.find(p => p.id === c.id);
+
+  if (existing) {
+    if (!existing.image && image) { existing.image = image; catChanged = true; }
+    if (!db.seeded.includes(c.id)) { db.seeded.push(c.id); catChanged = true; }
+    return;
+  }
+
+  if (db.seeded.includes(c.id)) return;
+
+  db.products.push({
+    id: String(c.id),
+    n: String(c.name || '').slice(0, 80),
+    c: String(c.category || 'Other').slice(0, 40),
+    e: String(c.emoji || '📦').slice(0, 8),
+    p: Math.max(0, Number(c.price) || 0),
+    r: Number(c.rating) || 0,
+    t: String(c.tag || '').slice(0, 20),
+    stock: Math.max(0, Math.floor(Number(c.stock) || 0)),
+    sold: 0,
+    d: String(c.description || '').slice(0, 200),
+    image,
+    ts: Date.now() + i
+  });
+  db.seeded.push(c.id);
+  catChanged = true;
+});
+
+if (catChanged) save();
 
 const STATUSES = ['new', 'paid', 'processing', 'shipped', 'delivered', 'cancelled'];
 
@@ -521,22 +540,31 @@ http.createServer(async (req, res) => {
       return res.end(fs.readFileSync(path.join(__dirname, 'styles.css')));
     }
 
-    if (m === 'GET' && p === '/utils/logo.png') {
-      const logoPath = path.join(__dirname, 'utils', 'logo.png');
+    // Serve images from /utils (logo and catalog photos)
+    if (m === 'GET' && p.startsWith('/utils/')) {
+      const filename = path.basename(p);
+      const filePath = path.join(UTILS_DIR, filename);
+      const types = {
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.webp': 'image/webp'
+      };
+      const type = types[path.extname(filename).toLowerCase()];
 
-      if (!fs.existsSync(logoPath)) {
+      if (!type || !fs.existsSync(filePath)) {
         res.writeHead(404);
-        return res.end('Logo not found');
+        return res.end('Not found');
       }
 
       res.writeHead(200, {
-        'Content-Type': 'image/png',
-        'Cache-Control': 'public, max-age=86400'
+        'Content-Type': type,
+        'Cache-Control': 'public, max-age=86400',
+        'X-Content-Type-Options': 'nosniff'
       });
 
-      return res.end(fs.readFileSync(logoPath));
+      return res.end(fs.readFileSync(filePath));
     }
-
     // Serve uploaded product images
     if (m === 'GET' && p.startsWith('/uploads/')) {
       const filename = path.basename(p);

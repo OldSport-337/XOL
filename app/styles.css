@@ -302,7 +302,7 @@ select:focus {
 
 #grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(450px, 1fr));
   gap: 32px 20px;
 }
 
@@ -1852,3 +1852,59 @@ td .chip {
   color: #fff;
   transform: translateY(-2px);
 }
+/* === DUŻE OKNO PRODUKTU === */
+#dlg {
+  width: min(860px, calc(100% - 32px));
+  max-height: 94dvh;
+}
+
+.big,
+.big.has-img {
+  height: min(68dvh, 600px);
+}
+
+/* całe zdjęcie widoczne, bez przycinania */
+.big.has-img {
+  background: var(--bg);
+}
+.big.has-img img {
+  object-fit: contain;
+}
+
+.dtxt h2 {
+  font-size: 2rem;
+}
+
+@media (max-width: 700px) {
+  .big,
+  .big.has-img {
+    height: 50dvh;
+  }
+}
+/* === RÓWNE KARTY: przyciski zawsze na tej samej wysokości === */
+#grid > article {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+#grid > article .info {
+  flex: 1;              /* info rozciąga się i spycha przycisk na dół */
+}
+
+#grid > article .add {
+  margin-top: auto;
+}
+/* === MOJE ZAMÓWIENIA === */
+#myOrders { margin-bottom: 18px; }
+.myo { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; max-height: 240px; overflow: auto; }
+.myo button {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; padding: 12px 16px;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--bg); text-align: left;
+  transition: .2s ease;
+}
+.myo button:hover { border-color: var(--accent); transform: translateY(-1px); }
+.myo small { display: block; color: var(--mute); font-weight: 400; }
+.myo b { white-space: nowrap; font-size: 1.05rem; }

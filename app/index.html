@@ -101,7 +101,17 @@
             <option value="rate">Top rated</option>
           </select>
         </div>
-        <div id="grid"></div>
+          <div class="filters">
+    <div class="fgroup">
+      <span>Price</span>
+      <input id="pMin" type="number" min="0" step="1" inputmode="decimal" placeholder="Min" aria-label="Minimum price">
+      <span>–</span>
+      <input id="pMax" type="number" min="0" step="1" inputmode="decimal" placeholder="Max" aria-label="Maximum price">
+    </div>
+    <label class="fchk"><input type="checkbox" id="inStock"> In stock only</label>
+    <button type="button" class="chip" id="fReset" hidden>Clear filters</button>
+  </div>
+  <div id="grid"></div>
       </main>
 
       <footer>XOL is a prototype. Products and prices are placeholders.</footer>
@@ -372,7 +382,30 @@
         <button class="cta" data-closeco>Keep shopping</button>
       </div>
     </dialog>
-    <div id="toast" role="status"></div>
+<dialog id="edit">
+  <button type="button" class="x" data-closeedit aria-label="Close">×</button>
+  <form id="editForm">
+    <h2>Edit product</h2>
+    <div class="egrid">
+      <label class="f">Name<input name="n" required></label>
+      <label class="f">Category<input name="c" list="cl" required></label>
+      <label class="f">Price ($)<input name="p" type="number" min="0" step="0.01" required></label>
+      <label class="f">Stock<input name="stock" type="number" min="0" step="1" required></label>
+      <label class="f">Emoji<input name="e" maxlength="8"></label>
+      <label class="f">Tag (np. New, Popular)<input name="t" maxlength="20"></label>
+      <label class="f full">Short description<input name="d"></label>
+      <div class="f full">
+        <span>Zdjęcie</span>
+        <div id="editCur" class="editcur"></div>
+        <input name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Nowe zdjęcie">
+        <label class="fchk" id="editRemove"><input type="checkbox" name="removeImage" value="1"> Usuń zdjęcie (wróć do emoji)</label>
+      </div>
+    </div>
+    <p id="editErr" role="alert"></p>
+    <button class="cta" type="submit">Save</button>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
 
     <script>
       const COLS=['#ffd23f','#ff9fb2','#9fe3c8','#b9c2ff'];
@@ -382,25 +415,37 @@
       const shipFee=sub=>sub>0&&sub<FREE_SHIPPING_MIN?SHIPPING_FEE:0;
       const $=s=>document.querySelector(s);
       const find=id=>prods.find(p=>p.id==id);
-      let cat='All',q='',sort='feat',cart={},tt,loadError='';
+      // ---------- cart saved in this browser ----------
+const CART_KEY='xol-cart';
+function loadCart(){
+  try{
+    const c=JSON.parse(localStorage.getItem(CART_KEY)),o={};
+    if(c&&typeof c==='object')for(const id in c){const n=Math.floor(Number(c[id]));if(n>0)o[String(id)]=n}
+    return o;
+  }catch(e){return{}}
+}
+function saveCart(){try{localStorage.setItem(CART_KEY,JSON.stringify(cart))}catch(e){}}
+
+let cat='All',q='',sort='feat',cart=loadCart(),tt,loadError='',pMin=null,pMax=null,onlyIn=false;
 
       function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1800)}
 
       function chips(){$('#chips').innerHTML=['All',...new Set(prods.map(x=>x.c))].map(c=>`<button class="chip" data-cat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('')}
 
       function grid(){
-        let L=prods.filter(x=>(cat==='All'||x.c===cat)&&x.n.toLowerCase().includes(q));
+          let L=prods.filter(x=>(cat==='All'||x.c===cat)&&x.n.toLowerCase().includes(q)&&(pMin===null||x.p>=pMin)&&(pMax===null||x.p<=pMax)&&(!onlyIn||left(x)>0));
         if(sort==='low')L.sort((a,b)=>a.p-b.p);
         if(sort==='high')L.sort((a,b)=>b.p-a.p);
         if(sort==='rate')L.sort((a,b)=>b.r-a.r);
         $('#grid').innerHTML=L.length?L.map(x=>`<article><button type="button" class="tile${left(x)<=0?' sold':''}" data-open="${x.id}" ${x.image ? '' : `style="background:${col(x)}"`} aria-label="View ${x.n}">
       ${x.image
         ? `<img src="${x.image}" alt="${x.n}">`
-        : `<span aria-hidden="true">${x.e || '📦'}</span>`}${left(x)<=0?'<i class="tag out">Sold out</i>':x.t?`<i class="tag">${x.t}</i>`:left(x)<=5?`<i class="tag">${left(x)} left</i>`:''}</button><div class="info"><div><h3>${x.n}</h3><p>${x.c}</p>${x.r?`<p>${x.r} out of 5</p>`:''}</div><b>${money(x.p)}</b></div><button type="button" class="add" data-add="${x.id}" ${left(x)<=0?'disabled':''}>${left(x)<=0?'Sold out':'Add to cart'}</button></article>`).join(''):`<p class="empty">${loadError?`Could not load products: ${esc(loadError)}. Check that the shop server is running, then refresh.`:prods.length?'Nothing matches that search. Try a different word or pick All.':loaded?'The shop is empty right now.':'Loading the shop…'}</p>`;
+        : `<span aria-hidden="true">${x.e || '📦'}</span>`}${left(x)<=0?'<i class="tag out">Sold out</i>':x.t?`<i class="tag">${x.t}</i>`:left(x)<=5?`<i class="tag">${left(x)} left</i>`:''}</button><div class="info"><div><h3>${x.n}</h3><p>${x.c}</p>${x.r?`<p>${x.r} out of 5</p>`:''}</div><b>${money(x.p)}</b></div><button type="button" class="add" data-add="${x.id}" ${left(x)<=0?'disabled':''}>${left(x)<=0?'Sold out':'Add to cart'}</button></article>`).join(''):`<p class="empty">${loadError?`Could not load products: ${esc(loadError)}. Check that the shop server is running, then refresh.`:prods.length?'Nothing matches your search or filters. Try changing them or pick All.':loaded?'The shop is empty right now.':'Loading the shop…'}</p>`;
       }
 
       function cartUI(){
-        Object.keys(cart).forEach(id=>{
+  if(!loaded||loadError){$('#go').disabled=true;return}
+  Object.keys(cart).forEach(id=>{
           const x=find(id),qty=Number(cart[id])||0,available=x?left(x):0;
           if(!x||qty<=0||available<=0)delete cart[id];
           else if(qty>available)cart[id]=available;
@@ -409,7 +454,7 @@
         const rows=Object.keys(cart).map(id=>{
           const x=find(id),k=Number(cart[id])||0;
           n+=k;sub+=k*Number(x.p||0);
-          return `<li class="row"><span class="mini" style="background:${col(x)}">${x.e}</span><div><b>${x.n}</b><small>${money(Number(x.p)||0)}</small></div><div class="qty"><button type="button" data-dec="${id}" aria-label="Remove one ${x.n}">−</button><span>${k}</span><button type="button" data-inc="${id}" aria-label="Add one ${x.n}">+</button></div></li>`
+          return `<li class="row"><span class="mini"${x.image?'':` style="background:${col(x)}"`}>${x.image?`<img src="${x.image}" alt="">`:x.e}</span><div><b>${x.n}</b><small>${money(Number(x.p)||0)}</small></div><div class="qty"><button type="button" data-dec="${id}" aria-label="Remove one ${x.n}">−</button><span>${k}</span><button type="button" data-inc="${id}" aria-label="Add one ${x.n}">+</button></div></li>`
         }).join('');
         $('#items').innerHTML=rows||'<p class="empty">Your cart is empty. Add something from the shop.</p>';
         $('#count').textContent=n;$('#count').hidden=!n;
@@ -420,7 +465,8 @@
         const shippingLeft=FREE_SHIPPING_MIN-sub;
         $('#ship').textContent=shippingLeft>0?`Add ${money(shippingLeft)} for free shipping. Otherwise shipping is ${money(SHIPPING_FEE)}.`:'You’ve got free shipping';
         $('#fill').style.width=Math.min(100,sub/FREE_SHIPPING_MIN*100)+'%';
-        $('#go').disabled=!n;
+          $('#go').disabled=!n;
+  saveCart();
       }
 
       function add(id){
@@ -560,6 +606,22 @@ function renderMy(){
 
       $('#search').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();grid()});
       $('#sort').addEventListener('change',e=>{sort=e.target.value;grid()});
+
+// ---------- filters: price and availability ----------
+const pMinEl=$('#pMin'),pMaxEl=$('#pMax'),inStockEl=$('#inStock'),fReset=$('#fReset');
+function applyFilters(){
+  const a=pMinEl.value.trim(),b=pMaxEl.value.trim();
+  pMin=a===''||isNaN(Number(a))?null:Number(a);
+  pMax=b===''||isNaN(Number(b))?null:Number(b);
+  if(pMin!==null&&pMax!==null&&pMin>pMax)[pMin,pMax]=[pMax,pMin];
+  onlyIn=inStockEl.checked;
+  fReset.hidden=pMin===null&&pMax===null&&!onlyIn;
+  grid();
+}
+pMinEl.addEventListener('input',applyFilters);
+pMaxEl.addEventListener('input',applyFilters);
+inStockEl.addEventListener('change',applyFilters);
+fReset.addEventListener('click',()=>{pMinEl.value='';pMaxEl.value='';inStockEl.checked=false;applyFilters()});
       document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer(false)});
 
       function checkout(){cartUI();
@@ -584,6 +646,7 @@ function renderMy(){
       const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       let prods=[],orders=[],authed=false,loaded=false,lastNo='',lastShip=0,lastTotal=0,token=null,hasAdmin=true;
       const left=x=>Math.max(0,Number(x&&x.stock)||0);
+const LOW_STOCK=5;  // poniżej tej liczby sztuk pokazuje się "Low"
       const STS=[['new','New'],['paid','Paid'],['processing','Processing'],['shipped','Shipped'],['delivered','Delivered'],['cancelled','Cancelled']];
       const stLabel=k=>(STS.find(s=>s[0]===k)||[k,k])[1];
       const badge=k=>`<span class="badge s-${STS.some(s=>s[0]===k)?k:'new'}">${esc(stLabel(k))}</span>`;
@@ -624,7 +687,8 @@ function renderMy(){
         p: Number(x.p)||0,
         stock: Math.max(0,Number(x.stock)||0),
         sold: Number(x.sold)||0,
-        k: i
+          k: i,
+  raw: x
       }));
           loadError='';
         }catch(x){
@@ -671,9 +735,12 @@ function renderMy(){
                 aria-label="Stock for ${x.n}">
             </td>
             <td>${x.sold}</td>
-            <td>${x.stock > 0 ? 'In stock' : '<b class="so">Sold out</b>'}</td>
+                  <td>${x.stock <= 0 ? '<b class="so">Sold out</b>' : x.stock < LOW_STOCK ? '<span class="low">Low</span>' : 'In stock'}</td>
             <td>
-              <button type="button" class="chip" data-del="${x.id}">Delete</button>
+          <div class="acts">
+          <button type="button" class="chip" data-edit="${x.id}">Edit</button>
+          <button type="button" class="chip" data-del="${x.id}">Delete</button>
+        </div>
             </td>
           </tr>
         `).join('')
@@ -782,7 +849,62 @@ function renderMy(){
         }
       });
 
-      document.addEventListener('change',e=>{
+      // ---------- edit product ----------
+const editDlg=$('#edit'),editForm=$('#editForm');
+let editId=null;
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b)return;
+  if(b.dataset.edit)openEdit(b.dataset.edit);
+  else if(b.dataset.closeedit!==undefined)editDlg.close();
+});
+
+function openEdit(id){
+  const x=find(id);
+  if(!x)return;
+  const r=x.raw||{},f=editForm.elements;
+  editId=id;
+  editForm.reset();
+  f.n.value=r.n||'';
+  f.c.value=r.c||'';
+  f.p.value=r.p??0;
+  f.stock.value=r.stock??0;
+  f.e.value=r.e||'';
+  f.t.value=r.t||'';
+  f.d.value=r.d||'';
+  $('#editCur').innerHTML=r.image
+    ?`<img src="${esc(r.image)}" alt=""><span>Obecne zdjęcie. Wybierz plik, żeby je podmienić.</span>`
+    :'<span>Brak zdjęcia (pokazuje się emoji).</span>';
+  $('#editRemove').style.display=r.image?'':'none';
+  $('#editErr').textContent='';
+  editDlg.showModal();
+}
+
+editForm.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const err=$('#editErr'),btn=editForm.querySelector('button[type=submit]'),fd=new FormData(editForm);
+  const file=fd.get('image');
+  if(file&&file.size===0)fd.delete('image');
+  err.textContent='';btn.disabled=true;
+  try{
+    const res=await fetch('/api/admin/products/'+encodeURIComponent(editId),{
+      method:'PATCH',
+      headers:{...(token?{Authorization:'Bearer '+token}:{})},
+      body:fd,
+      cache:'no-store',
+      credentials:'same-origin'
+    });
+    const j=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(j.error||'Could not save product.');
+    editDlg.close();
+    toast('Product saved');
+    await loadProducts();
+  }catch(x){err.textContent=x.message}
+  finally{btn.disabled=false}
+});
+
+document.addEventListener('change',e=>{
         const t=e.target;
         if(t.dataset&&t.dataset.stock)api('/admin/products/'+t.dataset.stock,{method:'PATCH',body:{stock:t.value}}).then(loadProducts).catch(x=>toast(x.message));
       });

@@ -32,7 +32,7 @@ const save = () => fs.writeFileSync(FILE, JSON.stringify(db, null, 2));
 if (!fs.existsSync(FILE)) save();
 
 // ---------- catalog.js -> sklep ----------
-// Każdy produkt z catalog.js trafia do sklepu raz. Jeśli go usuniesz w adminie, nie wróci.
+// Każdy produkt z catalog.js trafia do sklepu raz.
 const CATALOG = require('./catalog');
 db.seeded = Array.isArray(db.seeded) ? db.seeded : [];
 let catChanged = false;
@@ -218,7 +218,7 @@ const multipartBody = req => new Promise((resolve, reject) => {
             ext: allowed[type]
           };
         } else {
-          fields[name] = value;
+          fields[name] = Buffer.from(value, 'latin1').toString('utf8');
         }
       }
 
@@ -679,16 +679,60 @@ http.createServer(async (req, res) => {
           });
 
         if (m === 'PATCH') {
-          const b = await body(req);
+          let b;
+          let file = null;
 
-          if (b.stock !== undefined) x.stock = Math.floor(num(b.stock));
+          if ((req.headers['content-type'] || '').includes('multipart/form-data')) {
+            const result = await multipartBody(req);
+            b = result.fields;
+            file = result.file;
+          } else {
+            b = await body(req);
+          }
+
+          // Najpierw walidacja, żeby przy błędnych danych nic się nie zapisało
+          const n = b.n !== undefined ? str(b.n, 80) : x.n;
+          const c = b.c !== undefined ? str(b.c, 40) : x.c;
+
+          if (!n || !c)
+            return send(res, 400, {
+              error: 'Name and category are required.'
+            });
+
+          x.n = n;
+          x.c = c;
+          if (b.e !== undefined) x.e = str(b.e, 8) || '📦';
+          if (b.d !== undefined) x.d = str(b.d, 200);
+          if (b.t !== undefined) x.t = str(b.t, 20);
           if (b.p !== undefined) x.p = num(b.p);
+          if (b.stock !== undefined) x.stock = Math.floor(num(b.stock));
+
+          // Zdjęcie: nowy plik podmienia stare, removeImage=1 wraca do emoji
+          const oldImage = x.image || '';
+          let newImage = null;
+
+          if (file) newImage = saveImage(file);
+          else if (b.removeImage === '1') newImage = '';
+
+          if (newImage !== null) {
+            x.image = newImage;
+
+            // kasujemy tylko pliki wgrane przez admina, nie zdjęcia z /utils
+            if (oldImage.startsWith('/uploads/')) {
+              const oldPath = path.join(UPLOAD_DIR, path.basename(oldImage));
+              if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+            }
+          }
 
           save();
           return send(res, 200, x);
         }
 
-        if (m === 'DELETE') {
+                if (m === 'DELETE') {
+          if ((x.image || '').startsWith('/uploads/')) {
+            const imgPath = path.join(UPLOAD_DIR, path.basename(x.image));
+            if (fs.existsSync(imgPath)) fs.unlinkSync(imgPath);
+          }
           db.products = db.products.filter(q => q !== x);
           save();
           return send(res, 200, {
